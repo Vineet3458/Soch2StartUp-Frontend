@@ -1,6 +1,5 @@
 import { defineConfig, createLogger } from "vite";
 import react from "@vitejs/plugin-react";
-
 const logger = createLogger();
 const originalError = logger.error;
 
@@ -49,4 +48,3 @@ export default defineConfig({
   },
   build: { chunkSizeWarningLimit: 900 },
 });
-
