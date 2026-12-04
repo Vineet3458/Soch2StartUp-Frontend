@@ -71,7 +71,12 @@ api.interceptors.response.use(
   },
   (error) => {
     const url = error.config?.url || "";
-    if (error.response?.status === 401 && !url.includes("/auth/login") && !url.includes("/auth/register")) {
+    if (
+      error.response?.status === 401 &&
+      !url.includes("/auth/login") &&
+      !url.includes("/auth/register") &&
+      !url.includes("/auth/oauth/exchange")
+    ) {
       window.dispatchEvent(new Event("auth:expired"));
     }
     return Promise.reject(error);

@@ -41,13 +41,26 @@ export function AuthProvider({ children }) {
     return disconnectLive;
   }, [user?.id, loading]);
 
-  const saveSession = (data) => { localStorage.setItem("token", data.token); clearCache(); setUser(data.user); return data.user; };
+  const saveSession = useCallback((data) => { localStorage.setItem("token", data.token); clearCache(); setUser(data.user); return data.user; }, []);
+  const refreshUser = useCallback(async () => {
+    const r = await api.get("/auth/me");
+    setUser(r.data.user);
+    return r.data.user;
+  }, []);
+  const completeOAuth = useCallback(async (code) => {
+    const data = (await api.post("/auth/oauth/exchange", { code })).data;
+    saveSession(data);
+    return data;
+  }, [saveSession]);
+
   const value = useMemo(() => ({
     user, loading, logout,
     login: async (email, password) => saveSession((await api.post("/auth/login", { email, password })).data),
     register: async (form) => saveSession((await api.post("/auth/register", form)).data),
+    completeOAuth,
+    refreshUser,
     updateUser: (u) => setUser((prev) => ({ ...prev, ...u })),
-  }), [user, loading, logout]);
+  }), [user, loading, logout, saveSession, completeOAuth, refreshUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

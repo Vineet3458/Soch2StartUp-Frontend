@@ -1052,3 +1052,67 @@
   .split { grid-template-columns: 1fr; }
   .split > .card:first-child { position: static !important; }
 }
+
+/* ── OAuth 2.0 Sign-in & Connected Accounts ── */
+.oauth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 14px;
+  color: var(--faint);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.oauth-divider::before,
+.oauth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.oauth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.oauth-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease, transform .12s ease;
+}
+.oauth-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--text);
+  transform: translateY(-1px);
+}
+.oauth-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.oauth-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+@media (max-width: 420px) {
+  .oauth-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,15 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, Check, CheckCheck, KeyRound, Moon, Sun, Trash2, UserCog } from "lucide-react";
-import api from "../api/client.js";
+import { Bell, Check, CheckCheck, KeyRound, Link2, Moon, Sun, Trash2, Unlink, UserCog } from "lucide-react";
+import api, { errMsg } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useConfig } from "../context/ConfigContext.jsx";
 import { act, useLive } from "../lib/live.js";
 import { ago, fmtDate, roleLabel } from "../lib/format.js";
 import { Alert, Async, Avatar, Badge, Button, Card, Empty, Field, PageHeader, StatusBadge, Tabs, Toggle } from "../components/ui.jsx";
 import { toast } from "../lib/toast.js";
-import { errMsg } from "../api/client.js";
-import { isPasswordValid, isBreachedPassword } from "../pages/Auth.jsx";
+import { buildOAuthStartUrl, isPasswordValid, isBreachedPassword } from "../pages/Auth.jsx";
 
 export default function AccountViews({ page }) {
   return page === "notifications" ? <Notifications /> : page === "profile" ? <Profile /> : <Settings />;
@@ -76,6 +75,9 @@ function Settings() {
   const cfg = useConfig();
   const [pw, setPw] = useState({ currentPassword: "", newPassword: "" });
   const [busy, setBusy] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState("");
+  const hasPassword = user.hasPassword !== false;
+
   const setPref = async (patch) => { try { const r = await api.patch("/auth/me", { prefs: patch }); updateUser(r.data.user); } catch (e) { toast.error(errMsg(e)); } };
   const change = async () => {
     if (pw.newPassword.length < 8) {
@@ -92,17 +94,48 @@ function Settings() {
     }
     setBusy(true);
     try {
-      await api.patch("/auth/password", pw);
-      toast.success("Password updated");
+      const payload = hasPassword ? pw : { newPassword: pw.newPassword };
+      const r = await api.patch("/auth/password", payload);
+      if (r.data?.user) updateUser(r.data.user);
+      toast.success(hasPassword ? "Password updated" : "Password set");
       setPw({ currentPassword: "", newPassword: "" });
     } catch (e) {
       toast.error(errMsg(e));
     }
     setBusy(false);
   };
+
+  const connectOAuth = async (provider) => {
+    setOauthBusy(provider);
+    try {
+      const r = await api.post("/auth/oauth/link-intent", { provider });
+      window.location.assign(buildOAuthStartUrl(provider, { linkToken: r.data.linkToken }));
+    } catch (e) {
+      toast.error(errMsg(e));
+      setOauthBusy("");
+    }
+  };
+
+  const disconnectOAuth = async (provider) => {
+    setOauthBusy(provider);
+    try {
+      const r = await api.delete(`/auth/oauth/${provider}`);
+      if (r.data?.user) updateUser(r.data.user);
+      toast.success(r.data?.message || `${provider} disconnected`);
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+    setOauthBusy("");
+  };
+
+  const providers = [
+    { id: "google", label: "Google", connected: Boolean(user.oauthProviders?.google) },
+    { id: "github", label: "GitHub", connected: Boolean(user.oauthProviders?.github) },
+  ];
+
   return (
     <>
-      <PageHeader title="Account settings" subtitle="Appearance, notifications and security." />
+      <PageHeader title="Account settings" subtitle="Appearance, notifications, connected OAuth accounts and security." />
       <div className="grid g2">
         <Card title="Appearance" icon={Moon}>
           <div className="row between"><div><b>Theme</b><div className="small muted">Applies instantly on all your devices.</div></div>
@@ -110,10 +143,42 @@ function Settings() {
           <hr className="divider" />
           <div className="row between"><div><b>Email notifications</b><div className="small muted">Receive important updates by email.</div></div><Toggle label="Email notifications" checked={user.prefs?.emailNotifications !== false} onChange={(v) => setPref({ emailNotifications: v })} /></div>
         </Card>
-        <Card title="Change password" icon={KeyRound}><div className="col">
-          <Field label="Current password"><input type="password" className="input" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} autoComplete="current-password" /></Field>
+        <Card title={hasPassword ? "Change password" : "Set a password"} icon={KeyRound}><div className="col">
+          {!hasPassword && (
+            <Alert kind="info">You signed up via OAuth. Set a password if you also want to sign in with email and password.</Alert>
+          )}
+          {hasPassword && (
+            <Field label="Current password"><input type="password" className="input" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} autoComplete="current-password" /></Field>
+          )}
           <Field label="New password" hint="At least 8 characters with letters & numbers"><input type="password" className="input" minLength={8} maxLength={128} value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} autoComplete="new-password" /></Field>
-          <div><Button loading={busy} disabled={!pw.currentPassword || pw.newPassword.length < 8} onClick={change}>Update password</Button></div></div></Card>
+          <div><Button loading={busy} disabled={(hasPassword && !pw.currentPassword) || pw.newPassword.length < 8} onClick={change}>{hasPassword ? "Update password" : "Set password"}</Button></div></div></Card>
+        <Card title="Connected OAuth accounts" icon={Link2}>
+          <div className="col">
+            <p className="small muted">Link Google or GitHub for one-click sign-in across your workspace.</p>
+            {providers.map((p) => (
+              <div key={p.id} className="oauth-account-row">
+                <div>
+                  <b>{p.label}</b>
+                  <div className="tiny muted">{p.connected ? "Connected to your account" : "Not connected"}</div>
+                </div>
+                <div className="row gap-s">
+                  {p.connected ? (
+                    <>
+                      <Badge kind="success">Connected</Badge>
+                      <Button variant="outline" size="sm" icon={Unlink} loading={oauthBusy === p.id} disabled={Boolean(oauthBusy)} onClick={() => disconnectOAuth(p.id)}>
+                        Disconnect
+                      </Button>
+                    </>
+                  ) : (
+                    <Button variant="outline" size="sm" icon={Link2} loading={oauthBusy === p.id} disabled={Boolean(oauthBusy)} onClick={() => connectOAuth(p.id)}>
+                      Connect
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
       </div>
     </>
   );

@@ -149,6 +149,57 @@ test("auth: ROLE_OPTS supports self-registerable roles", () => {
   assert.deepEqual(roleValues.sort(), ["entrepreneur", "industry_expert", "mentor"].sort());
 });
 
+test("auth: OAuth helpers build safe authorization URLs and prevent /oauth/callback redirect loops", () => {
+  assert.equal(typeof auth.OAuthButtons, "function");
+  assert.equal(typeof auth.buildOAuthStartUrl, "function");
+  assert.equal(auth.getSafeRedirect("/oauth/callback"), "/app");
+  assert.equal(auth.getSafeRedirect("/oauth/callback?code=abc"), "/app");
+
+  const gUrl = auth.buildOAuthStartUrl("google", {
+    redirectTo: "/app/validate",
+    role: "mentor",
+    origin: "http://localhost:5173",
+  });
+  assert.ok(gUrl.startsWith("/api/auth/oauth/google?"));
+  const gParams = new URLSearchParams(gUrl.split("?")[1]);
+  assert.equal(gParams.get("origin"), "http://localhost:5173");
+  assert.equal(gParams.get("redirectTo"), "/app/validate");
+  assert.equal(gParams.get("role"), "mentor");
+
+  const openRedirUrl = auth.buildOAuthStartUrl("github", {
+    redirectTo: "https://evil.com",
+    origin: "http://localhost:5173",
+  });
+  const ghParams = new URLSearchParams(openRedirUrl.split("?")[1]);
+  assert.equal(ghParams.get("redirectTo"), "/app");
+
+  const linkUrl = auth.buildOAuthStartUrl("google", {
+    linkToken: "tok123",
+    origin: "http://localhost:5173",
+  });
+  const linkParams = new URLSearchParams(linkUrl.split("?")[1]);
+  assert.equal(linkParams.get("linkToken"), "tok123");
+});
+
+const oauthCbOut = path.resolve(`node_modules/.cache/oauthcb.test.${nonce}.mjs`);
+await build({
+  entryPoints: ["src/pages/OAuthCallback.jsx"],
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  outfile: oauthCbOut,
+  banner: { js: "import * as React from 'react';" },
+  loader: { ".jsx": "jsx" },
+  external: ["react", "react-dom", "react-router-dom", "lucide-react", "axios"],
+  define: { "import.meta.env": "{}" },
+  logLevel: "silent",
+});
+const oauthCb = await import(pathToFileURL(oauthCbOut).href);
+
+test("oauth callback: exports functional React component", () => {
+  assert.equal(typeof oauthCb.default, "function");
+});
+
 const aceternityOut = path.resolve("node_modules/.cache/aceternity.test.mjs");
 await build({
   entryPoints: ["src/components/aceternity/index.js"],

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useConfig } from "../context/ConfigContext.jsx";
+import { getApiBase } from "../api/client.js";
 import { CountUp, Reveal, Tilt } from "../components/fx.jsx";
 import { ScoreRing } from "../components/charts.jsx";
 import { BrandMark, BrandName } from "../components/Brand.jsx";
@@ -490,6 +491,7 @@ export default function Home() {
             <span>© {new Date().getFullYear()} {platform.name}. Built as a Final Year Project.</span>
             <Link to="/privacy">Privacy Policy</Link>
             <Link to="/terms">Terms of Service</Link>
+            <a href={`${getApiBase()}/docs/`} target="_blank" rel="noreferrer">API Docs (Swagger)</a>
           </div>
           {platform.supportEmail && (
             <a href={`mailto:${platform.supportEmail}`} className="small">
